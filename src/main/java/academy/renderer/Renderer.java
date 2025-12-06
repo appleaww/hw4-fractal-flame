@@ -6,8 +6,11 @@ import academy.model.Func;
 import academy.model.Xform;
 import academy.variation.Variation;
 import academy.variation.VariationFactory;
+import java.awt.Color;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -93,7 +96,7 @@ public class Renderer {
             Affine a = params.affines().get(i);
             Variation var = VariationFactory.get(f.name());
             float hue = (float) i / Math.max(1, params.functions().size() - 1);
-            int rgb = java.awt.Color.HSBtoRGB(hue, 1.0f, 1.0f);
+            int rgb = Color.HSBtoRGB(hue, 1.0f, 1.0f);
             double cr = ((rgb >> 16) & 255) / 255.0;
             double cg = ((rgb >> 8) & 255) / 255.0;
             double cb = (rgb & 255) / 255.0;
@@ -201,6 +204,15 @@ public class Renderer {
         }
 
         BufferedImage img = new BufferedImage(params.width(), params.height(), BufferedImage.TYPE_INT_RGB);
+
+        Graphics2D g2d = img.createGraphics();
+        try {
+            g2d.setColor(Color.BLACK);
+            g2d.fillRect(0, 0, params.width(), params.height());
+        } finally {
+            g2d.dispose();
+        }
+
         for (int y = 0; y < params.height(); y++) {
             for (int x = 0; x < params.width(); x++) {
                 Pixel p = accum[y][x];
@@ -219,10 +231,30 @@ public class Renderer {
                     int r = (int) Math.min(255, ar * intensity * 255);
                     int g = (int) Math.min(255, ag * intensity * 255);
                     int b = (int) Math.min(255, ab * intensity * 255);
-                    img.setRGB(x, y, (r << 16) | (g << 8) | b);
+
+                    r = Math.max(0, Math.min(255, r));
+                    g = Math.max(0, Math.min(255, g));
+                    b = Math.max(0, Math.min(255, b));
+
+                    int rgb = (r << 16) | (g << 8) | b;
+                    img.setRGB(x, y, rgb);
                 }
             }
         }
-        ImageIO.write(img, "png", Path.of(params.outputPath()).toFile());
+
+        Path outputPath = Path.of(params.outputPath());
+
+        Path parentDir = outputPath.getParent();
+        if (parentDir != null && !Files.exists(parentDir)) {
+            Files.createDirectories(parentDir);
+        }
+
+        if (!ImageIO.write(img, "png", outputPath.toFile())) {
+            throw new IOException("No PNG writer found");
+        }
+
+        if (!Files.exists(outputPath) || Files.size(outputPath) == 0) {
+            throw new IOException("Failed to write PNG file");
+        }
     }
 }
