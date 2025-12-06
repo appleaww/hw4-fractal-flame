@@ -7,8 +7,8 @@ import academy.model.Xform;
 import academy.variation.Variation;
 import academy.variation.VariationFactory;
 import java.awt.image.BufferedImage;
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -223,6 +223,6 @@ public class Renderer {
                 }
             }
         }
-        ImageIO.write(img, "png", new File(params.outputPath()));
+        ImageIO.write(img, "png", Path.of(params.outputPath()).toFile());
     }
 }

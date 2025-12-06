@@ -6,7 +6,6 @@ import academy.config.Parameters;
 import academy.model.Affine;
 import academy.model.Func;
 import academy.renderer.Renderer;
-import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -40,11 +39,11 @@ class RendererTest {
     void generate_shouldCreateImageFile() throws Exception {
         renderer.generate();
 
-        File outputFile = new File(testParams.outputPath());
-        assertTrue(outputFile.exists());
-        assertTrue(outputFile.length() > 0);
+        Path outputFile = Path.of(testParams.outputPath()).toAbsolutePath();
+        assertTrue(Files.exists(outputFile));
+        assertTrue(Files.size(outputFile) > 0);
 
-        byte[] fileBytes = Files.readAllBytes(outputFile.toPath());
+        byte[] fileBytes = Files.readAllBytes(outputFile);
         assertTrue(fileBytes.length > 8);
         assertEquals((byte) 0x89, fileBytes[0]);
         assertEquals((byte) 'P', fileBytes[1]);
@@ -70,9 +69,9 @@ class RendererTest {
         Renderer multiThreadRenderer = new Renderer(multiThreadParams);
         multiThreadRenderer.generate();
 
-        File outputFile = new File(multiThreadParams.outputPath());
-        assertTrue(outputFile.exists());
-        assertTrue(outputFile.length() > 0);
+        Path outputFile = Path.of(multiThreadParams.outputPath());
+        assertTrue(Files.exists(outputFile));
+        assertTrue(Files.size(outputFile) > 0);
     }
 
     @Test
@@ -93,9 +92,9 @@ class RendererTest {
         Renderer symmetryRenderer = new Renderer(symmetryParams);
         symmetryRenderer.generate();
 
-        File outputFile = new File(symmetryParams.outputPath());
-        assertTrue(outputFile.exists());
-        assertTrue(outputFile.length() > 0);
+        Path outputFile = Path.of(symmetryParams.outputPath());
+        assertTrue(Files.exists(outputFile));
+        assertTrue(Files.size(outputFile) > 0);
     }
 
     @Test
@@ -116,9 +115,9 @@ class RendererTest {
         Renderer gammaRenderer = new Renderer(gammaParams);
         gammaRenderer.generate();
 
-        File outputFile = new File(gammaParams.outputPath());
-        assertTrue(outputFile.exists());
-        assertTrue(outputFile.length() > 0);
+        Path outputFile = Path.of(gammaParams.outputPath());
+        assertTrue(Files.exists(outputFile));
+        assertTrue(Files.size(outputFile) > 0);
     }
 
     @Test

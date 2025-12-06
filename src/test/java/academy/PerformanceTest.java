@@ -6,7 +6,7 @@ import academy.config.Parameters;
 import academy.model.Affine;
 import academy.model.Func;
 import academy.renderer.Renderer;
-import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Disabled;
@@ -44,9 +44,9 @@ public class PerformanceTest {
 
             times[i] = end - start;
 
-            File outputFile = new File(outputPath);
-            assertTrue(outputFile.exists());
-            assertTrue(outputFile.length() > 0);
+            Path outputFile = Path.of(outputPath);
+            assertTrue(Files.exists(outputFile));
+            assertTrue(Files.size(outputFile) > 0);
         }
 
         System.out.println("Итераций: 200000, Размер: 400x300");
