@@ -98,7 +98,7 @@ public class Application implements Callable<Integer> {
             Parameters params = new ConfigResolver().resolve(this);
             new Renderer(params).generate();
         } catch (Exception e) {
-            log.error("Ошибка: {}", e.getMessage(), e);
+            log.error("Ошибка: {}", e.getMessage());
             return 1;
         }
         long timeMs = (System.nanoTime() - start) / 1_000_000;
