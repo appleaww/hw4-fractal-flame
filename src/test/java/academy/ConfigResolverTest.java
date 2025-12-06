@@ -1,17 +1,16 @@
 package academy;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import academy.config.ConfigResolver;
 import academy.config.Parameters;
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import picocli.CommandLine;
-
-import java.io.File;
-import java.nio.file.Files;
-import java.nio.file.Path;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 class ConfigResolverTest {
 
@@ -31,18 +30,27 @@ class ConfigResolverTest {
 
         CommandLine cmd = new CommandLine(app);
         cmd.parseArgs(
-            "-w", "800",
-            "-h", "600",
-            "--seed", "42",
-            "-i", "10000",
-            "-o", "test.png",
-            "-t", "2",
-            "-ap", "0.5,0,0,0,0.5,0/0.6,0.3,0,-0.3,0.6,0.4",
-            "-f", "swirl:1.0,horseshoe:0.8",
-            "--gamma", "2.2",
-            "-g",
-            "-s", "3"
-        );
+                "-w",
+                "800",
+                "-h",
+                "600",
+                "--seed",
+                "42",
+                "-i",
+                "10000",
+                "-o",
+                "test.png",
+                "-t",
+                "2",
+                "-ap",
+                "0.5,0,0,0,0.5,0/0.6,0.3,0,-0.3,0.6,0.4",
+                "-f",
+                "swirl:1.0,horseshoe:0.8",
+                "--gamma",
+                "2.2",
+                "-g",
+                "-s",
+                "3");
 
         Parameters params = resolver.resolve(app);
 
@@ -61,7 +69,8 @@ class ConfigResolverTest {
 
     @Test
     void resolve_withJsonConfig_shouldWork() throws Exception {
-        String json = """
+        String json =
+                """
             {
                 "size": {
                     "width": 400,
@@ -132,10 +141,7 @@ class ConfigResolverTest {
         CommandLine cmd = new CommandLine(app);
         cmd.parseArgs("-w", "0");
 
-        IllegalArgumentException exception = assertThrows(
-            IllegalArgumentException.class,
-            () -> resolver.resolve(app)
-        );
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> resolver.resolve(app));
         assertTrue(exception.getMessage().contains("Некорректные"));
     }
 
@@ -144,14 +150,10 @@ class ConfigResolverTest {
         Application app = new Application();
         CommandLine cmd = new CommandLine(app);
         cmd.parseArgs(
-            "-ap", "0.5,0,0,0,0.5,0/0.6,0.3,0,-0.3,0.6,0.4",
-            "-f", "swirl:1.0"
-        );
+                "-ap", "0.5,0,0,0,0.5,0/0.6,0.3,0,-0.3,0.6,0.4",
+                "-f", "swirl:1.0");
 
-        IllegalArgumentException exception = assertThrows(
-            IllegalArgumentException.class,
-            () -> resolver.resolve(app)
-        );
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> resolver.resolve(app));
         assertTrue(exception.getMessage().contains("совпадать"));
     }
 }

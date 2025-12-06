@@ -1,4 +1,5 @@
 package academy.config;
+
 import academy.model.Affine;
 import academy.model.Func;
 import java.util.ArrayList;

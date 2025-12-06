@@ -1,12 +1,12 @@
 package academy;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import academy.variation.Variation;
 import academy.variation.VariationFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 class VariationFactoryTest {
 
@@ -22,10 +22,8 @@ class VariationFactoryTest {
 
     @Test
     void get_shouldThrowExceptionForUnknownVariation() {
-        IllegalArgumentException exception = assertThrows(
-            IllegalArgumentException.class,
-            () -> VariationFactory.get("unknown")
-        );
+        IllegalArgumentException exception =
+                assertThrows(IllegalArgumentException.class, () -> VariationFactory.get("unknown"));
         assertTrue(exception.getMessage().contains("Неизвестная вариация"));
     }
 
@@ -33,14 +31,14 @@ class VariationFactoryTest {
     void linearVariation_shouldReturnSameCoordinates() {
         Variation linear = VariationFactory.get("linear");
         double[] result = linear.apply(2.0, 3.0, 1.0);
-        assertArrayEquals(new double[]{2.0, 3.0}, result, 0.001);
+        assertArrayEquals(new double[] {2.0, 3.0}, result, 0.001);
     }
 
     @Test
     void linearVariation_withWeight_shouldScaleCoordinates() {
         Variation linear = VariationFactory.get("linear");
         double[] result = linear.apply(2.0, 3.0, 0.5);
-        assertArrayEquals(new double[]{1.0, 1.5}, result, 0.001);
+        assertArrayEquals(new double[] {1.0, 1.5}, result, 0.001);
     }
 
     @Test

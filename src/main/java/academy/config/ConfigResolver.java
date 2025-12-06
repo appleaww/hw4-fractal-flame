@@ -1,11 +1,12 @@
 package academy.config;
+
 import academy.Application;
 import academy.model.Affine;
 import academy.model.Func;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import picocli.CommandLine;
 import java.io.IOException;
 import java.util.List;
+import picocli.CommandLine;
 
 public class ConfigResolver {
     private static final ObjectMapper mapper = new ObjectMapper();
@@ -38,7 +39,9 @@ public class ConfigResolver {
         if (!hasMatched(parseResult, "--seed") && jsonConfig != null && jsonConfig.seed() != null) {
             seed = jsonConfig.seed();
         }
-        if (!hasMatched(parseResult, "-i", "--iteration-count") && jsonConfig != null && jsonConfig.iterationCount() != null) {
+        if (!hasMatched(parseResult, "-i", "--iteration-count")
+                && jsonConfig != null
+                && jsonConfig.iterationCount() != null) {
             iterationCount = jsonConfig.iterationCount();
         }
         if (!hasMatched(parseResult, "-o", "--output-path") && jsonConfig != null && jsonConfig.outputPath() != null) {
@@ -47,7 +50,9 @@ public class ConfigResolver {
         if (!hasMatched(parseResult, "-t", "--threads") && jsonConfig != null && jsonConfig.threads() != null) {
             threads = jsonConfig.threads();
         }
-        if (!hasMatched(parseResult, "-ap", "--affine-params") && jsonConfig != null && jsonConfig.affineParams() != null) {
+        if (!hasMatched(parseResult, "-ap", "--affine-params")
+                && jsonConfig != null
+                && jsonConfig.affineParams() != null) {
             affines = jsonConfig.affineParams();
         }
         if (!hasMatched(parseResult, "-f", "--functions") && jsonConfig != null && jsonConfig.functions() != null) {
@@ -56,39 +61,53 @@ public class ConfigResolver {
         if (!hasMatched(parseResult, "--gamma") && jsonConfig != null && jsonConfig.gamma() != null) {
             gamma = jsonConfig.gamma();
         }
-        if (!hasMatched(parseResult, "-g", "--gamma-correction") && jsonConfig != null && jsonConfig.gammaCorrection() != null) {
+        if (!hasMatched(parseResult, "-g", "--gamma-correction")
+                && jsonConfig != null
+                && jsonConfig.gammaCorrection() != null) {
             gammaCorrection = jsonConfig.gammaCorrection();
         }
-        if (!hasMatched(parseResult, "-s", "--symmetry-level") && jsonConfig != null && jsonConfig.symmetryLevel() != null) {
+        if (!hasMatched(parseResult, "-s", "--symmetry-level")
+                && jsonConfig != null
+                && jsonConfig.symmetryLevel() != null) {
             symmetryLevel = jsonConfig.symmetryLevel();
         }
 
         if (affines.isEmpty() || functions.isEmpty()) {
-            functions = List.of(
-                new Func("linear", 1.0),
-                new Func("swirl", 1.0),
-                new Func("spherical", 0.8)
-            );
+            functions = List.of(new Func("linear", 1.0), new Func("swirl", 1.0), new Func("spherical", 0.8));
             affines = List.of(
-                new Affine(0.5, 0.0, 0.0, 0.0, 0.5, 0.0),
-                new Affine(0.6, 0.3, 0.0, -0.3, 0.6, 0.4),
-                new Affine(0.4, -0.2, 0.0, 0.2, 0.4, -0.6)
-            );
+                    new Affine(0.5, 0.0, 0.0, 0.0, 0.5, 0.0),
+                    new Affine(0.6, 0.3, 0.0, -0.3, 0.6, 0.4),
+                    new Affine(0.4, -0.2, 0.0, 0.2, 0.4, -0.6));
         }
 
         if (affines.size() != functions.size() || affines.isEmpty()) {
-            throw new IllegalArgumentException("Количество аффинных преобразований и функций должно совпадать и быть >0");
+            throw new IllegalArgumentException(
+                    "Количество аффинных преобразований и функций должно совпадать и быть >0");
         }
 
-        if (width <= 0 || height <= 0 || iterationCount < 100 || threads < 1 || outputPath == null || outputPath.isBlank()) {
+        if (width <= 0
+                || height <= 0
+                || iterationCount < 100
+                || threads < 1
+                || outputPath == null
+                || outputPath.isBlank()) {
             throw new IllegalArgumentException("Некорректные параметры генерации");
         }
 
         if (symmetryLevel < 1) symmetryLevel = 1;
 
-        return new Parameters(width, height, seed, iterationCount, outputPath, threads,
-            List.copyOf(affines), List.copyOf(functions),
-            gamma, gammaCorrection, symmetryLevel);
+        return new Parameters(
+                width,
+                height,
+                seed,
+                iterationCount,
+                outputPath,
+                threads,
+                List.copyOf(affines),
+                List.copyOf(functions),
+                gamma,
+                gammaCorrection,
+                symmetryLevel);
     }
 
     private boolean hasMatched(CommandLine.ParseResult pr, String... names) {

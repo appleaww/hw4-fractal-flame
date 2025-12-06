@@ -1,13 +1,11 @@
 package academy.renderer;
+
 import academy.config.Parameters;
 import academy.model.Affine;
 import academy.model.Func;
 import academy.model.Xform;
 import academy.variation.Variation;
 import academy.variation.VariationFactory;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -16,6 +14,9 @@ import java.util.List;
 import java.util.Random;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
+import javax.imageio.ImageIO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class Renderer {
     private static final Logger log = LoggerFactory.getLogger(Renderer.class);
@@ -47,7 +48,7 @@ public class Renderer {
             long extra = params.iterationCount() % params.threads();
             for (int t = 0; t < params.threads(); t++) {
                 long iters = itersPerThread + (t < extra ? 1 : 0);
-                long threadSeed = baseSeed ^ ( (long)t * PRIME );
+                long threadSeed = baseSeed ^ ((long) t * PRIME);
                 futures.add(pool.submit(() -> {
                     Pixel[][] local = createAccumulator();
                     generateTrajectory(iters, threadSeed, xforms, totalWeight, local, progress);
@@ -64,21 +65,25 @@ public class Renderer {
 
     private void startProgressLogger(AtomicLong progress, long total) {
         new Thread(() -> {
-            long lastPercent = -1;
-            while (true) {
-                long p = progress.get();
-                long percent = p * 100 / total;
-                if (percent > lastPercent) {
-                    log.info("Прогресс: {}%", percent);
-                    lastPercent = percent;
-                }
-                if (p >= total) {
-                    log.info("Прогресс: 100%");
-                    break;
-                }
-                try { Thread.sleep(3000); } catch (InterruptedException ignored) {}
-            }
-        }).start();
+                    long lastPercent = -1;
+                    while (true) {
+                        long p = progress.get();
+                        long percent = p * 100 / total;
+                        if (percent > lastPercent) {
+                            log.info("Прогресс: {}%", percent);
+                            lastPercent = percent;
+                        }
+                        if (p >= total) {
+                            log.info("Прогресс: 100%");
+                            break;
+                        }
+                        try {
+                            Thread.sleep(3000);
+                        } catch (InterruptedException ignored) {
+                        }
+                    }
+                })
+                .start();
     }
 
     private List<Xform> buildXforms() {
@@ -97,8 +102,8 @@ public class Renderer {
         return list;
     }
 
-    private void generateTrajectory(long iterations, long seed, List<Xform> xforms, double totalWeight,
-                                    Pixel[][] accum, AtomicLong progress) {
+    private void generateTrajectory(
+            long iterations, long seed, List<Xform> xforms, double totalWeight, Pixel[][] accum, AtomicLong progress) {
         Random rnd = new Random(seed);
         double x = 0, y = 0;
         int ignore = 20;
@@ -125,7 +130,13 @@ public class Renderer {
                         double angle = k * 2 * Math.PI / params.symmetryLevel();
                         double rx = dx * Math.cos(angle) - dy * Math.sin(angle) + cx;
                         double ry = dx * Math.sin(angle) + dy * Math.cos(angle) + cy;
-                        plotPoint((int) Math.round(rx), (int) Math.round(ry), xf.colorR(), xf.colorG(), xf.colorB(), accum);
+                        plotPoint(
+                                (int) Math.round(rx),
+                                (int) Math.round(ry),
+                                xf.colorR(),
+                                xf.colorG(),
+                                xf.colorB(),
+                                accum);
                     }
                 }
             }

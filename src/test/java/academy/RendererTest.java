@@ -1,19 +1,18 @@
 package academy;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import academy.config.Parameters;
 import academy.model.Affine;
 import academy.model.Func;
 import academy.renderer.Renderer;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class RendererTest {
 
@@ -25,31 +24,14 @@ class RendererTest {
 
     @BeforeEach
     void setUp() {
-        List<Affine> affines = List.of(
-            new Affine(0.5, 0.0, 0.0, 0.0, 0.5, 0.0),
-            new Affine(0.6, 0.3, 0.0, -0.3, 0.6, 0.4)
-        );
+        List<Affine> affines =
+                List.of(new Affine(0.5, 0.0, 0.0, 0.0, 0.5, 0.0), new Affine(0.6, 0.3, 0.0, -0.3, 0.6, 0.4));
 
-        List<Func> functions = List.of(
-            new Func("linear", 1.0),
-            new Func("swirl", 0.8)
-        );
+        List<Func> functions = List.of(new Func("linear", 1.0), new Func("swirl", 0.8));
 
         String outputPath = tempDir.resolve("test_output.png").toString();
 
-        testParams = new Parameters(
-            200,
-            150,
-            5,
-            10000,
-            outputPath,
-            1,
-            affines,
-            functions,
-            4.0,
-            false,
-            1
-        );
+        testParams = new Parameters(200, 150, 5, 10000, outputPath, 1, affines, functions, 4.0, false, 1);
 
         renderer = new Renderer(testParams);
     }
@@ -73,18 +55,17 @@ class RendererTest {
     @Test
     void generate_withMultipleThreads_shouldWork() throws Exception {
         Parameters multiThreadParams = new Parameters(
-            testParams.width(),
-            testParams.height(),
-            testParams.seed(),
-            testParams.iterationCount(),
-            tempDir.resolve("multi_thread.png").toString(),
-            2,
-            testParams.affines(),
-            testParams.functions(),
-            testParams.gamma(),
-            testParams.gammaCorrection(),
-            testParams.symmetryLevel()
-        );
+                testParams.width(),
+                testParams.height(),
+                testParams.seed(),
+                testParams.iterationCount(),
+                tempDir.resolve("multi_thread.png").toString(),
+                2,
+                testParams.affines(),
+                testParams.functions(),
+                testParams.gamma(),
+                testParams.gammaCorrection(),
+                testParams.symmetryLevel());
 
         Renderer multiThreadRenderer = new Renderer(multiThreadParams);
         multiThreadRenderer.generate();
@@ -97,18 +78,17 @@ class RendererTest {
     @Test
     void generate_withSymmetry_shouldWork() throws Exception {
         Parameters symmetryParams = new Parameters(
-            testParams.width(),
-            testParams.height(),
-            testParams.seed(),
-            testParams.iterationCount(),
-            tempDir.resolve("symmetry.png").toString(),
-            testParams.threads(),
-            testParams.affines(),
-            testParams.functions(),
-            testParams.gamma(),
-            testParams.gammaCorrection(),
-            4
-        );
+                testParams.width(),
+                testParams.height(),
+                testParams.seed(),
+                testParams.iterationCount(),
+                tempDir.resolve("symmetry.png").toString(),
+                testParams.threads(),
+                testParams.affines(),
+                testParams.functions(),
+                testParams.gamma(),
+                testParams.gammaCorrection(),
+                4);
 
         Renderer symmetryRenderer = new Renderer(symmetryParams);
         symmetryRenderer.generate();
@@ -121,18 +101,17 @@ class RendererTest {
     @Test
     void generate_withGammaCorrection_shouldWork() throws Exception {
         Parameters gammaParams = new Parameters(
-            testParams.width(),
-            testParams.height(),
-            testParams.seed(),
-            testParams.iterationCount(),
-            tempDir.resolve("gamma.png").toString(),
-            testParams.threads(),
-            testParams.affines(),
-            testParams.functions(),
-            2.2,
-            true,
-            testParams.symmetryLevel()
-        );
+                testParams.width(),
+                testParams.height(),
+                testParams.seed(),
+                testParams.iterationCount(),
+                tempDir.resolve("gamma.png").toString(),
+                testParams.threads(),
+                testParams.affines(),
+                testParams.functions(),
+                2.2,
+                true,
+                testParams.symmetryLevel());
 
         Renderer gammaRenderer = new Renderer(gammaParams);
         gammaRenderer.generate();
@@ -144,31 +123,24 @@ class RendererTest {
 
     @Test
     void generate_shouldThrowExceptionWhenTotalWeightZero() {
-        List<Func> zeroWeightFunctions = List.of(
-            new Func("linear", 0.0),
-            new Func("swirl", 0.0)
-        );
+        List<Func> zeroWeightFunctions = List.of(new Func("linear", 0.0), new Func("swirl", 0.0));
 
         Parameters invalidParams = new Parameters(
-            testParams.width(),
-            testParams.height(),
-            testParams.seed(),
-            testParams.iterationCount(),
-            testParams.outputPath(),
-            testParams.threads(),
-            testParams.affines(),
-            zeroWeightFunctions,
-            testParams.gamma(),
-            testParams.gammaCorrection(),
-            testParams.symmetryLevel()
-        );
+                testParams.width(),
+                testParams.height(),
+                testParams.seed(),
+                testParams.iterationCount(),
+                testParams.outputPath(),
+                testParams.threads(),
+                testParams.affines(),
+                zeroWeightFunctions,
+                testParams.gamma(),
+                testParams.gammaCorrection(),
+                testParams.symmetryLevel());
 
         Renderer invalidRenderer = new Renderer(invalidParams);
 
-        IllegalArgumentException exception = assertThrows(
-            IllegalArgumentException.class,
-            invalidRenderer::generate
-        );
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, invalidRenderer::generate);
         assertTrue(exception.getMessage().contains("Сумма весов"));
     }
 }

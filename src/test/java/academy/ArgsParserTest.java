@@ -1,15 +1,14 @@
 package academy;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import academy.config.ArgsParser;
 import academy.model.Affine;
 import academy.model.Func;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 class ArgsParserTest {
 
@@ -55,20 +54,15 @@ class ArgsParserTest {
 
     @Test
     void parseAffineParams_withInvalidFormat_shouldThrowException() {
-        assertThrows(IllegalArgumentException.class,
-            () -> ArgsParser.parseAffineParams("1,2,3,4,5"));
+        assertThrows(IllegalArgumentException.class, () -> ArgsParser.parseAffineParams("1,2,3,4,5"));
 
-        assertThrows(IllegalArgumentException.class,
-            () -> ArgsParser.parseAffineParams("0.5"));
+        assertThrows(IllegalArgumentException.class, () -> ArgsParser.parseAffineParams("0.5"));
 
-        assertThrows(IllegalArgumentException.class,
-            () -> ArgsParser.parseAffineParams("1,2,3,4,5,6,7"));
+        assertThrows(IllegalArgumentException.class, () -> ArgsParser.parseAffineParams("1,2,3,4,5,6,7"));
 
-        assertThrows(NumberFormatException.class,
-            () -> ArgsParser.parseAffineParams("a,b,c,d,e,f"));
+        assertThrows(NumberFormatException.class, () -> ArgsParser.parseAffineParams("a,b,c,d,e,f"));
 
-        assertThrows(IllegalArgumentException.class,
-            () -> ArgsParser.parseAffineParams("1,2,3,4,5,6//7,8,9,10,11,12"));
+        assertThrows(IllegalArgumentException.class, () -> ArgsParser.parseAffineParams("1,2,3,4,5,6//7,8,9,10,11,12"));
     }
 
     @Test
@@ -122,39 +116,32 @@ class ArgsParserTest {
 
     @Test
     void parseFunctions_withInvalidFormat_shouldThrowException() {
-        assertThrows(IllegalArgumentException.class,
-            () -> ArgsParser.parseFunctions("swirl"));
+        assertThrows(IllegalArgumentException.class, () -> ArgsParser.parseFunctions("swirl"));
 
-        assertThrows(IllegalArgumentException.class,
-            () -> ArgsParser.parseFunctions("swirl-1.0"));
+        assertThrows(IllegalArgumentException.class, () -> ArgsParser.parseFunctions("swirl-1.0"));
 
-        assertThrows(IllegalArgumentException.class,
-            () -> ArgsParser.parseFunctions("swirl:1.0:horseshoe:0.8"));
+        assertThrows(IllegalArgumentException.class, () -> ArgsParser.parseFunctions("swirl:1.0:horseshoe:0.8"));
 
-        assertThrows(IllegalArgumentException.class,
-            () -> ArgsParser.parseFunctions(":1.0"));
+        assertThrows(IllegalArgumentException.class, () -> ArgsParser.parseFunctions(":1.0"));
 
-        assertThrows(IllegalArgumentException.class,
-            () -> ArgsParser.parseFunctions(":"));
+        assertThrows(IllegalArgumentException.class, () -> ArgsParser.parseFunctions(":"));
 
-        assertThrows(IllegalArgumentException.class,
-            () -> ArgsParser.parseFunctions("swirl:"));
+        assertThrows(IllegalArgumentException.class, () -> ArgsParser.parseFunctions("swirl:"));
 
-        assertThrows(NumberFormatException.class,
-            () -> ArgsParser.parseFunctions("swirl:abc"));
+        assertThrows(NumberFormatException.class, () -> ArgsParser.parseFunctions("swirl:abc"));
 
-        assertThrows(NumberFormatException.class,
-            () -> ArgsParser.parseFunctions("swirl:1.2.3"));
+        assertThrows(NumberFormatException.class, () -> ArgsParser.parseFunctions("swirl:1.2.3"));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-        "",
-        "swirl:1.0",
-        "swirl:1.0,horseshoe:0.8",
-        "swirl : 1.0 , horseshoe : 0.8 ",
-        "linear:1.0,sinusoidal:0.5,spherical:0.3"
-    })
+    @ValueSource(
+            strings = {
+                "",
+                "swirl:1.0",
+                "swirl:1.0,horseshoe:0.8",
+                "swirl : 1.0 , horseshoe : 0.8 ",
+                "linear:1.0,sinusoidal:0.5,spherical:0.3"
+            })
     void parseFunctions_withValidInput_shouldNotThrowException(String input) {
         assertDoesNotThrow(() -> {
             List<Func> result = ArgsParser.parseFunctions(input);
