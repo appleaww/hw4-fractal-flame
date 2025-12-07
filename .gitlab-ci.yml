@@ -8,6 +8,7 @@ image: maven:3.9.11-eclipse-temurin-24-noble
 
 variables:
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  DEBIAN_FRONTEND: noninteractive   # ← добавлено, чтобы apt-get не задавал вопросы
 
 workflow:
   rules:
@@ -48,6 +49,8 @@ Run Black Box Tests:
   needs:
     - job: Build
       artifacts: true
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y --no-install-recommends xxd
   script:
     - ./tests/run.sh tests/cases target/project-1.0.jar
-
