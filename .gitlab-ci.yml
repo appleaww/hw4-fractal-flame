@@ -8,7 +8,7 @@ image: maven:3.9.11-eclipse-temurin-24-noble
 
 variables:
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
-  DEBIAN_FRONTEND: noninteractive   # ← добавлено, чтобы apt-get не задавал вопросы
+  DEBIAN_FRONTEND: noninteractive
 
 workflow:
   rules:
