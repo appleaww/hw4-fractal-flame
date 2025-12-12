@@ -24,13 +24,10 @@ import org.slf4j.LoggerFactory;
 public class Renderer {
     private static final Logger log = LoggerFactory.getLogger(Renderer.class);
     private final Parameters params;
-    private final Random random;
-
-    private record Point(double x, double y, double r, double g, double b) {}
+    private static final int WARMUP_ITERATIONS = 20;
 
     public Renderer(Parameters params) {
         this.params = params;
-        this.random = new Random(Double.doubleToLongBits(params.seed()));
     }
 
     public void generate() throws IOException, InterruptedException, ExecutionException {
@@ -39,18 +36,28 @@ public class Renderer {
         if (totalWeight <= 0) throw new IllegalArgumentException("Сумма весов функций = 0");
 
         AtomicLong progress = new AtomicLong(0);
-
         startProgressLogger(progress, params.iterationCount());
 
         Pixel[][] accumulator = createAccumulator();
 
+        int threads = params.threads();
+
+        if (threads == 1) {
+            processSingleThread(accumulator, xforms, totalWeight, progress);
+        } else {
+            processMultiThread(accumulator, xforms, totalWeight, progress, threads);
+        }
+
+        renderAndSave(accumulator);
+    }
+
+    private void processSingleThread(
+            Pixel[][] accumulator, List<Xform> xforms, double totalWeight, AtomicLong progress) {
+        Random random = new Random(params.seed());
         double x = random.nextDouble() * 2 - 1;
         double y = random.nextDouble() * 2 - 1;
 
-        List<Point> points = params.threads() > 1 ? new ArrayList<>((int) params.iterationCount()) : null;
-        long warmup = 20;
-
-        for (long i = -warmup; i < params.iterationCount(); i++) {
+        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
             Xform xform = selectXform(random, xforms, totalWeight);
             double[] xy = applyAffine(x, y, xform.affine());
             x = xy[0];
@@ -58,52 +65,94 @@ public class Renderer {
             double[] v = xform.variation().apply(x, y, xform.density());
             x = v[0];
             y = v[1];
-            if (i >= 0) {
-                if (params.threads() > 1) {
-                    points.add(new Point(x, y, xform.colorR(), xform.colorG(), xform.colorB()));
-                } else {
+        }
+
+        for (long i = 0; i < params.iterationCount(); i++) {
+            Xform xform = selectXform(random, xforms, totalWeight);
+            double[] xy = applyAffine(x, y, xform.affine());
+            x = xy[0];
+            y = xy[1];
+            double[] v = xform.variation().apply(x, y, xform.density());
+            x = v[0];
+            y = v[1];
+
+            for (int s = 0; s < params.symmetryLevel(); s++) {
+                double angle = 2 * Math.PI * s / params.symmetryLevel();
+                double sx = x * Math.cos(angle) - y * Math.sin(angle);
+                double sy = x * Math.sin(angle) + y * Math.cos(angle);
+                plot(accumulator, sx, sy, xform.colorR(), xform.colorG(), xform.colorB());
+            }
+            progress.incrementAndGet();
+        }
+    }
+
+    private void processMultiThread(
+            Pixel[][] accumulator, List<Xform> xforms, double totalWeight, AtomicLong progress, int threads)
+            throws InterruptedException, ExecutionException {
+        int samples = threads;
+        long iterationsPerSample = params.iterationCount() / samples;
+        long remainder = params.iterationCount() % samples;
+
+        log.info(
+                "Многопоточная генерация: {} траекторий (потоков), {} итераций на траекторию",
+                samples,
+                iterationsPerSample);
+
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        List<Future<Pixel[][]>> futures = new ArrayList<>();
+
+        for (int sampleId = 0; sampleId < samples; sampleId++) {
+            final int currentSample = sampleId;
+            final long sampleIterations = iterationsPerSample + (currentSample < remainder ? 1 : 0);
+
+            futures.add(pool.submit(() -> {
+                Pixel[][] localAccumulator = createAccumulator();
+
+                long sampleSeed = params.seed() + currentSample;
+                Random sampleRandom = new Random(sampleSeed);
+
+                double x = sampleRandom.nextDouble() * 2 - 1;
+                double y = sampleRandom.nextDouble() * 2 - 1;
+
+                for (int i = 0; i < WARMUP_ITERATIONS; i++) {
+                    Xform xform = selectXform(sampleRandom, xforms, totalWeight);
+                    double[] xy = applyAffine(x, y, xform.affine());
+                    x = xy[0];
+                    y = xy[1];
+                    double[] v = xform.variation().apply(x, y, xform.density());
+                    x = v[0];
+                    y = v[1];
+                }
+
+                for (long i = 0; i < sampleIterations; i++) {
+                    Xform xform = selectXform(sampleRandom, xforms, totalWeight);
+                    double[] xy = applyAffine(x, y, xform.affine());
+                    x = xy[0];
+                    y = xy[1];
+                    double[] v = xform.variation().apply(x, y, xform.density());
+                    x = v[0];
+                    y = v[1];
+
                     for (int s = 0; s < params.symmetryLevel(); s++) {
                         double angle = 2 * Math.PI * s / params.symmetryLevel();
                         double sx = x * Math.cos(angle) - y * Math.sin(angle);
                         double sy = x * Math.sin(angle) + y * Math.cos(angle);
-                        plot(accumulator, sx, sy, xform.colorR(), xform.colorG(), xform.colorB());
+                        plot(localAccumulator, sx, sy, xform.colorR(), xform.colorG(), xform.colorB());
                     }
+
+                    progress.incrementAndGet();
                 }
-                progress.incrementAndGet();
-            }
+
+                return localAccumulator;
+            }));
         }
 
-        if (params.threads() > 1) {
-            ExecutorService pool = Executors.newFixedThreadPool(params.threads());
-            long itersPerThread = params.iterationCount() / params.threads();
-            long extra = params.iterationCount() % params.threads();
-            List<Future<Pixel[][]>> futures = new ArrayList<>();
-            int idx = 0;
-            for (int t = 0; t < params.threads(); t++) {
-                long chunk = itersPerThread + (t < extra ? 1 : 0);
-                final int start = idx;
-                final int end = (int) (start + chunk);
-                futures.add(pool.submit(() -> {
-                    Pixel[][] local = createAccumulator();
-                    for (int j = start; j < end; j++) {
-                        Point p = points.get(j);
-                        for (int s = 0; s < params.symmetryLevel(); s++) {
-                            double angle = 2 * Math.PI * s / params.symmetryLevel();
-                            double sx = p.x * Math.cos(angle) - p.y * Math.sin(angle);
-                            double sy = p.x * Math.sin(angle) + p.y * Math.cos(angle);
-                            plot(local, sx, sy, p.r, p.g, p.b);
-                        }
-                    }
-                    return local;
-                }));
-                idx = end;
-            }
-            for (Future<Pixel[][]> f : futures) {
-                merge(accumulator, f.get());
-            }
-            pool.shutdown();
+        for (Future<Pixel[][]> future : futures) {
+            merge(accumulator, future.get());
         }
-        renderAndSave(accumulator);
+
+        pool.shutdown();
+        pool.awaitTermination(1, TimeUnit.MINUTES);
     }
 
     private void startProgressLogger(AtomicLong progress, long total) {
@@ -166,15 +215,16 @@ public class Renderer {
     }
 
     private List<Xform> buildXforms() {
+        Random rand = new Random(params.seed() ^ 0xdeadbeefL);
         List<Xform> xforms = new ArrayList<>(params.affines().size());
         for (int i = 0; i < params.affines().size(); i++) {
             Affine affine = params.affines().get(i);
             Func func = params.functions().get(i);
             Variation variation = VariationFactory.get(func.name());
             double density = func.weight();
-            double colorR = random.nextDouble();
-            double colorG = random.nextDouble();
-            double colorB = random.nextDouble();
+            double colorR = rand.nextDouble();
+            double colorG = rand.nextDouble();
+            double colorB = rand.nextDouble();
             xforms.add(new Xform(affine, variation, density, colorR, colorG, colorB));
         }
         return xforms;
