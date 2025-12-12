@@ -24,11 +24,13 @@ import org.slf4j.LoggerFactory;
 public class Renderer {
     private static final Logger log = LoggerFactory.getLogger(Renderer.class);
     private final Parameters params;
+    private final Random random;
 
     private record Point(double x, double y, double r, double g, double b) {}
 
     public Renderer(Parameters params) {
         this.params = params;
+        this.random = new Random(Double.doubleToLongBits(params.seed()));
     }
 
     public void generate() throws IOException, InterruptedException, ExecutionException {
@@ -36,22 +38,20 @@ public class Renderer {
         double totalWeight = xforms.stream().mapToDouble(Xform::density).sum();
         if (totalWeight <= 0) throw new IllegalArgumentException("Сумма весов функций = 0");
 
-        long baseSeed = Double.doubleToLongBits(params.seed());
         AtomicLong progress = new AtomicLong(0);
 
         startProgressLogger(progress, params.iterationCount());
 
         Pixel[][] accumulator = createAccumulator();
 
-        Random rand = new Random(baseSeed);
-        double x = rand.nextDouble() * 2 - 1;
-        double y = rand.nextDouble() * 2 - 1;
+        double x = random.nextDouble() * 2 - 1;
+        double y = random.nextDouble() * 2 - 1;
 
         List<Point> points = params.threads() > 1 ? new ArrayList<>((int) params.iterationCount()) : null;
         long warmup = 20;
 
         for (long i = -warmup; i < params.iterationCount(); i++) {
-            Xform xform = selectXform(rand, xforms, totalWeight);
+            Xform xform = selectXform(random, xforms, totalWeight);
             double[] xy = applyAffine(x, y, xform.affine());
             x = xy[0];
             y = xy[1];
@@ -166,16 +166,15 @@ public class Renderer {
     }
 
     private List<Xform> buildXforms() {
-        Random rand = new Random(params.seed() ^ 0xdeadbeefL);
         List<Xform> xforms = new ArrayList<>(params.affines().size());
         for (int i = 0; i < params.affines().size(); i++) {
             Affine affine = params.affines().get(i);
             Func func = params.functions().get(i);
             Variation variation = VariationFactory.get(func.name());
             double density = func.weight();
-            double colorR = rand.nextDouble();
-            double colorG = rand.nextDouble();
-            double colorB = rand.nextDouble();
+            double colorR = random.nextDouble();
+            double colorG = random.nextDouble();
+            double colorB = random.nextDouble();
             xforms.add(new Xform(affine, variation, density, colorR, colorG, colorB));
         }
         return xforms;
