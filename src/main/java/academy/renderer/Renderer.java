@@ -51,8 +51,8 @@ public class Renderer {
         renderAndSave(accumulator);
     }
 
-    private void processSingleThread(Pixel[][] accumulator, List<Xform> xforms,
-                                     double totalWeight, AtomicLong progress) {
+    private void processSingleThread(
+            Pixel[][] accumulator, List<Xform> xforms, double totalWeight, AtomicLong progress) {
         Random random = new Random(params.seed());
         double x = random.nextDouble() * 2 - 1;
         double y = random.nextDouble() * 2 - 1;
@@ -96,15 +96,14 @@ public class Renderer {
         }
     }
 
-    private void processMultiThread(Pixel[][] accumulator, List<Xform> xforms,
-                                    double totalWeight, AtomicLong progress,
-                                    int threads) throws InterruptedException, ExecutionException {
+    private void processMultiThread(
+            Pixel[][] accumulator, List<Xform> xforms, double totalWeight, AtomicLong progress, int threads)
+            throws InterruptedException, ExecutionException {
         int samples = threads;
         long iterationsPerSample = params.iterationCount() / samples;
         long remainder = params.iterationCount() % samples;
 
-        log.info("Многопоточная генерация: {} траекторий, {} итераций на траекторию",
-            samples, iterationsPerSample);
+        log.info("Многопоточная генерация: {} траекторий, {} итераций на траекторию", samples, iterationsPerSample);
 
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         List<Future<Pixel[][]>> futures = new ArrayList<>(threads);
