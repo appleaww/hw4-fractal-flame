@@ -51,8 +51,8 @@ public class Renderer {
         renderAndSave(accumulator);
     }
 
-    private void processSingleThread(
-            Pixel[][] accumulator, List<Xform> xforms, double totalWeight, AtomicLong progress) {
+    private void processSingleThread(Pixel[][] accumulator, List<Xform> xforms,
+                                     double totalWeight, AtomicLong progress) {
         Random random = new Random(params.seed());
         double x = random.nextDouble() * 2 - 1;
         double y = random.nextDouble() * 2 - 1;
@@ -66,6 +66,8 @@ public class Renderer {
             x = v[0];
             y = v[1];
         }
+
+        long progressInterval = Math.max(1, Math.min(1000, params.iterationCount() / 100));
 
         for (long i = 0; i < params.iterationCount(); i++) {
             Xform xform = selectXform(random, xforms, totalWeight);
@@ -82,33 +84,40 @@ public class Renderer {
                 double sy = x * Math.sin(angle) + y * Math.cos(angle);
                 plot(accumulator, sx, sy, xform.colorR(), xform.colorG(), xform.colorB());
             }
-            progress.incrementAndGet();
+
+            if ((i + 1) % progressInterval == 0) {
+                progress.addAndGet(progressInterval);
+            }
+        }
+
+        long remainder = params.iterationCount() % progressInterval;
+        if (remainder > 0) {
+            progress.addAndGet(remainder);
         }
     }
 
-    private void processMultiThread(
-            Pixel[][] accumulator, List<Xform> xforms, double totalWeight, AtomicLong progress, int threads)
-            throws InterruptedException, ExecutionException {
+    private void processMultiThread(Pixel[][] accumulator, List<Xform> xforms,
+                                    double totalWeight, AtomicLong progress,
+                                    int threads) throws InterruptedException, ExecutionException {
         int samples = threads;
         long iterationsPerSample = params.iterationCount() / samples;
         long remainder = params.iterationCount() % samples;
 
-        log.info(
-                "Многопоточная генерация: {} траекторий (потоков), {} итераций на траекторию",
-                samples,
-                iterationsPerSample);
+        log.info("Многопоточная генерация: {} траекторий, {} итераций на траекторию",
+            samples, iterationsPerSample);
 
         ExecutorService pool = Executors.newFixedThreadPool(threads);
-        List<Future<Pixel[][]>> futures = new ArrayList<>();
+        List<Future<Pixel[][]>> futures = new ArrayList<>(threads);
 
         for (int sampleId = 0; sampleId < samples; sampleId++) {
             final int currentSample = sampleId;
             final long sampleIterations = iterationsPerSample + (currentSample < remainder ? 1 : 0);
+            final long threadProgressInterval = Math.max(1, Math.min(1000, sampleIterations / 100));
 
             futures.add(pool.submit(() -> {
                 Pixel[][] localAccumulator = createAccumulator();
 
-                long sampleSeed = params.seed() + currentSample;
+                long sampleSeed = params.seed() + currentSample * 999983L;
                 Random sampleRandom = new Random(sampleSeed);
 
                 double x = sampleRandom.nextDouble() * 2 - 1;
@@ -140,39 +149,57 @@ public class Renderer {
                         plot(localAccumulator, sx, sy, xform.colorR(), xform.colorG(), xform.colorB());
                     }
 
-                    progress.incrementAndGet();
+                    if ((i + 1) % threadProgressInterval == 0) {
+                        progress.addAndGet(threadProgressInterval);
+                    }
+                }
+
+                long remainderIterations = sampleIterations % threadProgressInterval;
+                if (remainderIterations > 0) {
+                    progress.addAndGet(remainderIterations);
                 }
 
                 return localAccumulator;
             }));
         }
 
+        long mergeStart = System.nanoTime();
         for (Future<Pixel[][]> future : futures) {
             merge(accumulator, future.get());
         }
+        long mergeTime = (System.nanoTime() - mergeStart) / 1_000_000;
+
+        if (mergeTime > 100) {
+            log.info("Время слияния результатов: {} мс", mergeTime);
+        }
 
         pool.shutdown();
-        pool.awaitTermination(1, TimeUnit.MINUTES);
+        if (!pool.awaitTermination(5, TimeUnit.MINUTES)) {
+            log.warn("Пул потоков не завершился за 5 минут");
+            pool.shutdownNow();
+        }
     }
 
     private void startProgressLogger(AtomicLong progress, long total) {
-        new Thread(() -> {
-                    long lastPercent = -1;
-                    while (true) {
-                        long p = progress.get();
-                        long percent = p * 100 / total;
-                        if (percent > lastPercent) {
-                            lastPercent = percent;
-                            log.info("Прогресс: {}%", percent);
-                        }
-                        if (p >= total) break;
-                        try {
-                            Thread.sleep(500);
-                        } catch (InterruptedException ignored) {
-                        }
-                    }
-                })
-                .start();
+        Thread logger = new Thread(() -> {
+            long lastPercent = -1;
+            while (true) {
+                long p = progress.get();
+                long percent = p * 100 / total;
+                if (percent > lastPercent && percent <= 100) {
+                    lastPercent = percent;
+                    log.info("Прогресс: {}%", percent);
+                }
+                if (p >= total) break;
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException e) {
+                    break;
+                }
+            }
+        });
+        logger.setDaemon(true);
+        logger.start();
     }
 
     private Pixel[][] createAccumulator() {
@@ -232,10 +259,12 @@ public class Renderer {
 
     private void merge(Pixel[][] target, Pixel[][] source) {
         for (int y = 0; y < params.height(); y++) {
+            Pixel[] targetRow = target[y];
+            Pixel[] sourceRow = source[y];
             for (int x = 0; x < params.width(); x++) {
-                Pixel s = source[y][x];
+                Pixel s = sourceRow[x];
                 if (s.count > 0) {
-                    Pixel t = target[y][x];
+                    Pixel t = targetRow[x];
                     t.count += s.count;
                     t.r += s.r;
                     t.g += s.g;
