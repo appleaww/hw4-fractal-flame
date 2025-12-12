@@ -23,8 +23,9 @@ import org.slf4j.LoggerFactory;
 
 public class Renderer {
     private static final Logger log = LoggerFactory.getLogger(Renderer.class);
-    private static final long PRIME = 0x517cc1b727220a95L;
     private final Parameters params;
+
+    private record Point(double x, double y, double r, double g, double b) {}
 
     public Renderer(Parameters params) {
         this.params = params;
@@ -42,21 +43,60 @@ public class Renderer {
 
         Pixel[][] accumulator = createAccumulator();
 
-        if (params.threads() == 1) {
-            generateTrajectory(params.iterationCount(), baseSeed, xforms, totalWeight, accumulator, progress);
-        } else {
+        Random rand = new Random(baseSeed);
+        double x = rand.nextDouble() * 2 - 1;
+        double y = rand.nextDouble() * 2 - 1;
+
+        List<Point> points = params.threads() > 1 ? new ArrayList<>((int) params.iterationCount()) : null;
+        long warmup = 20;
+
+        for (long i = -warmup; i < params.iterationCount(); i++) {
+            Xform xform = selectXform(rand, xforms, totalWeight);
+            double[] xy = applyAffine(x, y, xform.affine());
+            x = xy[0];
+            y = xy[1];
+            double[] v = xform.variation().apply(x, y, xform.density());
+            x = v[0];
+            y = v[1];
+            if (i >= 0) {
+                if (params.threads() > 1) {
+                    points.add(new Point(x, y, xform.colorR(), xform.colorG(), xform.colorB()));
+                } else {
+                    for (int s = 0; s < params.symmetryLevel(); s++) {
+                        double angle = 2 * Math.PI * s / params.symmetryLevel();
+                        double sx = x * Math.cos(angle) - y * Math.sin(angle);
+                        double sy = x * Math.sin(angle) + y * Math.cos(angle);
+                        plot(accumulator, sx, sy, xform.colorR(), xform.colorG(), xform.colorB());
+                    }
+                }
+                progress.incrementAndGet();
+            }
+        }
+
+        if (params.threads() > 1) {
             ExecutorService pool = Executors.newFixedThreadPool(params.threads());
-            List<Future<Pixel[][]>> futures = new ArrayList<>();
             long itersPerThread = params.iterationCount() / params.threads();
             long extra = params.iterationCount() % params.threads();
+            List<Future<Pixel[][]>> futures = new ArrayList<>();
+            int idx = 0;
             for (int t = 0; t < params.threads(); t++) {
-                long iters = itersPerThread + (t < extra ? 1 : 0);
-                long threadSeed = baseSeed ^ ((long) t * PRIME);
+                long chunk = itersPerThread + (t < extra ? 1 : 0);
+                final int start = idx;
+                final int end = (int) (start + chunk);
                 futures.add(pool.submit(() -> {
                     Pixel[][] local = createAccumulator();
-                    generateTrajectory(iters, threadSeed, xforms, totalWeight, local, progress);
+                    for (int j = start; j < end; j++) {
+                        Point p = points.get(j);
+                        for (int s = 0; s < params.symmetryLevel(); s++) {
+                            double angle = 2 * Math.PI * s / params.symmetryLevel();
+                            double sx = p.x * Math.cos(angle) - p.y * Math.sin(angle);
+                            double sy = p.x * Math.sin(angle) + p.y * Math.cos(angle);
+                            plot(local, sx, sy, p.r, p.g, p.b);
+                        }
+                    }
                     return local;
                 }));
+                idx = end;
             }
             for (Future<Pixel[][]> f : futures) {
                 merge(accumulator, f.get());
@@ -73,15 +113,12 @@ public class Renderer {
                         long p = progress.get();
                         long percent = p * 100 / total;
                         if (percent > lastPercent) {
-                            log.info("Прогресс: {}%", percent);
                             lastPercent = percent;
+                            log.info("Прогресс: {}%", percent);
                         }
-                        if (p >= total) {
-                            log.info("Прогресс: 100%");
-                            break;
-                        }
+                        if (p >= total) break;
                         try {
-                            Thread.sleep(3000);
+                            Thread.sleep(500);
                         } catch (InterruptedException ignored) {
                         }
                     }
@@ -89,95 +126,59 @@ public class Renderer {
                 .start();
     }
 
-    private List<Xform> buildXforms() {
-        List<Xform> list = new ArrayList<>();
-        for (int i = 0; i < params.functions().size(); i++) {
-            Func f = params.functions().get(i);
-            Affine a = params.affines().get(i);
-            Variation var = VariationFactory.get(f.name());
-            float hue = (float) i / Math.max(1, params.functions().size() - 1);
-            int rgb = Color.HSBtoRGB(hue, 1.0f, 1.0f);
-            double cr = ((rgb >> 16) & 255) / 255.0;
-            double cg = ((rgb >> 8) & 255) / 255.0;
-            double cb = (rgb & 255) / 255.0;
-            list.add(new Xform(a, var, f.weight(), cr, cg, cb));
-        }
-        return list;
-    }
-
-    private void generateTrajectory(
-            long iterations, long seed, List<Xform> xforms, double totalWeight, Pixel[][] accum, AtomicLong progress) {
-        Random rnd = new Random(seed);
-        double x = 0, y = 0;
-        int ignore = 20;
-        for (long it = 0; it < iterations; it++) {
-            Xform xf = chooseXform(xforms, totalWeight, rnd);
-            double nx = xf.affine().a() * x + xf.affine().b() * y + xf.affine().c();
-            double ny = xf.affine().d() * x + xf.affine().e() * y + xf.affine().f();
-            double[] v = xf.variation().apply(nx, ny, 1.0);
-            x = v[0];
-            y = v[1];
-
-            if (it >= ignore) {
-                int ix = (int) (params.width() / 2.0 + x * params.width() / 2.0);
-                int iy = (int) (params.height() / 2.0 - y * params.height() / 2.0);
-
-                plotPoint(ix, iy, xf.colorR(), xf.colorG(), xf.colorB(), accum);
-
-                if (params.symmetryLevel() > 1) {
-                    double cx = params.width() / 2.0;
-                    double cy = params.height() / 2.0;
-                    double dx = ix - cx;
-                    double dy = iy - cy;
-                    for (int k = 1; k < params.symmetryLevel(); k++) {
-                        double angle = k * 2 * Math.PI / params.symmetryLevel();
-                        double rx = dx * Math.cos(angle) - dy * Math.sin(angle) + cx;
-                        double ry = dx * Math.sin(angle) + dy * Math.cos(angle) + cy;
-                        plotPoint(
-                                (int) Math.round(rx),
-                                (int) Math.round(ry),
-                                xf.colorR(),
-                                xf.colorG(),
-                                xf.colorB(),
-                                accum);
-                    }
-                }
-            }
-            if ((it + 1) % 1_000_000 == 0) {
-                progress.addAndGet(1_000_000);
-            }
-        }
-        progress.addAndGet(iterations % 1_000_000);
-    }
-
-    private void plotPoint(int px, int py, double cr, double cg, double cb, Pixel[][] accum) {
-        if (px >= 0 && px < params.width() && py >= 0 && py < params.height()) {
-            Pixel p = accum[py][px];
-            p.count++;
-            p.r += cr;
-            p.g += cg;
-            p.b += cb;
-        }
-    }
-
-    private Xform chooseXform(List<Xform> xforms, double totalWeight, Random rnd) {
-        double val = rnd.nextDouble() * totalWeight;
-        double sum = 0;
-        for (Xform xf : xforms) {
-            sum += xf.density();
-            if (val <= sum) return xf;
-        }
-        return xforms.get(xforms.size() - 1);
-    }
-
     private Pixel[][] createAccumulator() {
-        Pixel[][] a = new Pixel[params.height()][params.width()];
+        Pixel[][] a = new Pixel[params.height()][];
         for (int y = 0; y < params.height(); y++) {
+            a[y] = new Pixel[params.width()];
             for (int x = 0; x < params.width(); x++) {
                 a[y][x] = new Pixel();
             }
         }
         return a;
+    }
+
+    private Xform selectXform(Random rand, List<Xform> xforms, double totalWeight) {
+        double cum = rand.nextDouble() * totalWeight;
+        double current = 0;
+        for (Xform xf : xforms) {
+            current += xf.density();
+            if (cum < current) return xf;
+        }
+        return xforms.get(xforms.size() - 1);
+    }
+
+    private double[] applyAffine(double x, double y, Affine aff) {
+        double nx = aff.a() * x + aff.b() * y + aff.c();
+        double ny = aff.d() * x + aff.e() * y + aff.f();
+        return new double[] {nx, ny};
+    }
+
+    private void plot(Pixel[][] accum, double x, double y, double r, double g, double b) {
+        int px = (int) ((x + 1) * params.width() / 2);
+        int py = (int) ((y + 1) * params.height() / 2);
+        if (px >= 0 && px < params.width() && py >= 0 && py < params.height()) {
+            Pixel p = accum[py][px];
+            p.count++;
+            p.r += r;
+            p.g += g;
+            p.b += b;
+        }
+    }
+
+    private List<Xform> buildXforms() {
+        Random rand = new Random(params.seed() ^ 0xdeadbeefL);
+        List<Xform> xforms = new ArrayList<>(params.affines().size());
+        for (int i = 0; i < params.affines().size(); i++) {
+            Affine affine = params.affines().get(i);
+            Func func = params.functions().get(i);
+            Variation variation = VariationFactory.get(func.name());
+            double density = func.weight();
+            double colorR = rand.nextDouble();
+            double colorG = rand.nextDouble();
+            double colorB = rand.nextDouble();
+            xforms.add(new Xform(affine, variation, density, colorR, colorG, colorB));
+        }
+        return xforms;
     }
 
     private void merge(Pixel[][] target, Pixel[][] source) {
