@@ -6,6 +6,7 @@ import academy.model.Func;
 import academy.model.Xform;
 import academy.variation.Variation;
 import academy.variation.VariationFactory;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -25,6 +26,7 @@ import javax.imageio.ImageIO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+@SuppressFBWarnings("DMI_RANDOM_USED_ONLY_ONCE")
 public class Renderer {
     private static final Logger log = LoggerFactory.getLogger(Renderer.class);
     private final Parameters params;
