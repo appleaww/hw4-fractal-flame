@@ -63,15 +63,9 @@ public class Renderer {
         double x = random.nextDouble() * 2 - 1;
         double y = random.nextDouble() * 2 - 1;
 
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            Xform xform = selectXform(random, xforms, totalWeight);
-            double[] xy = applyAffine(x, y, xform.affine());
-            x = xy[0];
-            y = xy[1];
-            double[] v = xform.variation().apply(x, y, xform.density());
-            x = v[0];
-            y = v[1];
-        }
+        double[] coords = performWarmup(random, xforms, totalWeight, x, y);
+        x = coords[0];
+        y = coords[1];
 
         long progressInterval = Math.max(1, Math.min(1000, params.iterationCount() / 100));
 
@@ -114,15 +108,9 @@ public class Renderer {
         double x = random.nextDouble() * 2 - 1;
         double y = random.nextDouble() * 2 - 1;
 
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            Xform xform = selectXform(random, xforms, totalWeight);
-            double[] xy = applyAffine(x, y, xform.affine());
-            x = xy[0];
-            y = xy[1];
-            double[] v = xform.variation().apply(x, y, xform.density());
-            x = v[0];
-            y = v[1];
-        }
+        double[] coords = performWarmup(random, xforms, totalWeight, x, y);
+        x = coords[0];
+        y = coords[1];
 
         List<double[]> startPoints = new ArrayList<>();
         List<Long> skipCounts = new ArrayList<>();
@@ -202,6 +190,22 @@ public class Renderer {
             log.warn("Пул потоков не завершился за 5 минут");
             pool.shutdownNow();
         }
+    }
+
+    private double[] performWarmup(
+            Random random, List<Xform> xforms, double totalWeight, double startX, double startY) {
+        double x = startX;
+        double y = startY;
+        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
+            Xform xform = selectXform(random, xforms, totalWeight);
+            double[] xy = applyAffine(x, y, xform.affine());
+            x = xy[0];
+            y = xy[1];
+            double[] v = xform.variation().apply(x, y, xform.density());
+            x = v[0];
+            y = v[1];
+        }
+        return new double[] {x, y};
     }
 
     private void startProgressLogger(AtomicLong progress, long total) {
